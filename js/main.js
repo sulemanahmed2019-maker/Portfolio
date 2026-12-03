@@ -57,6 +57,8 @@
   const current = $('.nav__link[aria-current="page"]');
   const movePill = (el) => {
     if (!pill || !navList) return;
+    // Only the link sitting on the dark pill gets light text; every other link stays readable.
+    $$('.nav__link', navList).forEach((l) => l.classList.toggle('is-on-pill', l === el));
     if (!el) { pill.style.width = '0'; return; }
     const listBox = navList.getBoundingClientRect();
     const box = el.getBoundingClientRect();
@@ -70,15 +72,11 @@
     reset();
     requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.transition = ''; }));
     $$('.nav__link', navList).forEach((link) => {
-      link.addEventListener('mouseenter', () => {
-        movePill(link);
-        $$('.nav__link', navList).forEach((l) => { l.style.color = l === link ? 'var(--bg)' : ''; });
-      });
+      link.addEventListener('mouseenter', () => movePill(link));
+      link.addEventListener('focus', () => movePill(link));
     });
-    navList.addEventListener('mouseleave', () => {
-      reset();
-      $$('.nav__link', navList).forEach((l) => { l.style.color = ''; });
-    });
+    navList.addEventListener('mouseleave', reset);
+    navList.addEventListener('focusout', (e) => { if (!navList.contains(e.relatedTarget)) reset(); });
     window.addEventListener('resize', reset);
     document.fonts?.ready.then(reset);
   }
@@ -341,16 +339,125 @@
   /* ---------- Bug hunt (one hidden bug per page) ---------- */
   const BUG_TOTAL = 4;
   const BUG_KEY = 'bugs-logged';
+  const BUG_PAGES = { 'QA-101': 'Home', 'QA-102': 'About', 'QA-103': 'Skills', 'QA-104': 'Contact' };
   const found = new Set((store.get(BUG_KEY) || '').split(',').filter(Boolean));
   const meterEl = $('[data-bug-meter]');
+  let reportBtn = null;
+
   const renderMeter = () => {
     if (!meterEl) return;
+    const done = found.size >= BUG_TOTAL;
     $('[data-bug-count]', meterEl).textContent = `${found.size}/${BUG_TOTAL}`;
-    meterEl.classList.toggle('is-done', found.size >= BUG_TOTAL);
+    meterEl.classList.toggle('is-done', done);
+    if (done && !reportBtn) {
+      reportBtn = document.createElement('button');
+      reportBtn.type = 'button';
+      reportBtn.className = 'bug-meter__btn';
+      reportBtn.textContent = 'view report';
+      reportBtn.addEventListener('click', () => openSignoff(false));
+      meterEl.appendChild(reportBtn);
+    } else if (!done && reportBtn) {
+      reportBtn.remove();
+      reportBtn = null;
+    }
   };
+
+  /* Confetti: small checkmarks, squares and dots in the site's signal colours */
+  const confetti = () => {
+    if (reduceMotion.matches) return;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'confetti';
+    canvas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.scale(dpr, dpr);
+    const css = getComputedStyle(root);
+    const colors = ['--accent', '--pass', '--mark', '--fail'].map((v) => css.getPropertyValue(v).trim());
+    const pieces = Array.from({ length: 160 }, (_, i) => {
+      const fromLeft = i % 2 === 0;
+      const angle = (fromLeft ? -60 : -120) + (Math.random() - 0.5) * 50;
+      const speed = 9 + Math.random() * 10;
+      return {
+        x: fromLeft ? -10 : W + 10, y: H * 0.75,
+        vx: Math.cos(angle * Math.PI / 180) * speed, vy: Math.sin(angle * Math.PI / 180) * speed,
+        r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+        size: 6 + Math.random() * 7, shape: i % 3, color: colors[i % colors.length],
+      };
+    });
+    const start = performance.now();
+    const frame = (now) => {
+      const t = now - start;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalAlpha = t > 2600 ? Math.max(0, 1 - (t - 2600) / 900) : 1;
+      pieces.forEach((p) => {
+        p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.color; ctx.strokeStyle = p.color;
+        if (p.shape === 0) ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size / 1.6);
+        else if (p.shape === 1) { ctx.beginPath(); ctx.arc(0, 0, p.size / 2.6, 0, Math.PI * 2); ctx.fill(); }
+        else { ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-p.size / 2, 0); ctx.lineTo(-p.size / 8, p.size / 2.4); ctx.lineTo(p.size / 2, -p.size / 2.4); ctx.stroke(); }
+        ctx.restore();
+      });
+      if (t < 3500) requestAnimationFrame(frame); else canvas.remove();
+    };
+    requestAnimationFrame(frame);
+  };
+
+  /* The surprise: a release sign-off report with an APPROVED stamp */
+  let signoff = null;
+  const buildSignoff = () => {
+    const d = document.createElement('dialog');
+    d.className = 'signoff';
+    d.setAttribute('aria-labelledby', 'signoff-title');
+    d.innerHTML = `
+      <div class="signoff__paper">
+        <button class="icon-btn signoff__close" type="button" aria-label="Close report" data-close>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <p class="signoff__meta">release-signoff.txt · bug-hunt build ${BUG_TOTAL}/${BUG_TOTAL}</p>
+        <h2 id="signoff-title">Every bug found. Release approved.</h2>
+        <p class="signoff__lede">You tracked down all ${BUG_TOTAL} bugs hidden on this site. That's the kind of attention to detail I bring to every release. If your team needs it, let's talk.</p>
+        <table class="signoff__table">
+          <caption class="visually-hidden">Defects found</caption>
+          <thead><tr><th scope="col">ID</th><th scope="col">Found on</th><th scope="col">Status</th></tr></thead>
+          <tbody>${Object.entries(BUG_PAGES).map(([id, page]) => `<tr><td>${id}</td><td>${page} page</td><td><span class="signoff__ok">✓ closed</span></td></tr>`).join('')}</tbody>
+        </table>
+        <p class="signoff__summary"><strong>${BUG_TOTAL} passed</strong> · 0 failed · 0 flaky</p>
+        <div class="stamp" aria-hidden="true">Approved<small>for release</small></div>
+        <div class="signoff__actions">
+          <a class="btn" href="contact.html"><span>Let's work together</span>
+            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <button class="btn btn--ghost" type="button" data-replay>Hide the bugs again</button>
+        </div>
+      </div>`;
+    document.body.appendChild(d);
+    d.addEventListener('click', (e) => {
+      if (e.target === d || e.target.closest('[data-close]')) d.close();
+    });
+    $('[data-replay]', d).addEventListener('click', () => {
+      found.clear();
+      store.set(BUG_KEY, '');
+      $$('.bug[data-bug]').forEach((b) => { b.hidden = false; b.classList.remove('is-caught'); });
+      renderMeter();
+      d.close();
+      toast('BUGS REDEPLOYED', `${BUG_TOTAL} new bugs are hiding across the site. Happy hunting.`);
+    });
+    return d;
+  };
+  const openSignoff = (celebrate) => {
+    signoff = signoff || buildSignoff();
+    signoff.classList.toggle('is-celebrating', celebrate);
+    if (typeof signoff.showModal === 'function') signoff.showModal();
+    else signoff.setAttribute('open', '');
+    if (celebrate) confetti();
+  };
+
   $$('.bug[data-bug]').forEach((bug) => {
     const id = bug.dataset.bug;
-    if (found.has(id)) { bug.hidden = true; return; }
+    if (found.has(id)) bug.hidden = true;
     bug.addEventListener('click', () => {
       found.add(id);
       store.set(BUG_KEY, Array.from(found).join(','));
@@ -358,7 +465,7 @@
       setTimeout(() => { bug.hidden = true; }, 500);
       renderMeter();
       if (found.size >= BUG_TOTAL) {
-        toast('ALL DEFECTS CLOSED', 'You found every hidden bug. Sharp eyes. That is the job.');
+        setTimeout(() => openSignoff(true), 450);
       } else {
         toast(`DEFECT ${id} LOGGED`, `${bug.dataset.title}. ${BUG_TOTAL - found.size} still hiding on other pages.`);
       }
