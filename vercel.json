@@ -11,5 +11,5 @@
       ]
     }
   ],
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)admin'"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)admin' ':(exclude)e2e' ':(exclude).github'"
 }

@@ -101,3 +101,26 @@ Optional extras: `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `SITE_ORIGIN`.
 - `admin/public/schema.js` maps every editable field to where it lives in the HTML. If you add a new section to a page, add a card there, following the existing ones.
 - `admin/public/engine.js` holds the parser, serialiser and list helpers. `admin/server.mjs` is the local backend (files, backups, git). `admin/api/handler.js` is the hosted backend (GitHub API). Both share `admin/lib/shared.mjs` and the same API shape, so the UI is identical.
 - If a page shows as read-only after you hand-edit it, the message shows the first difference. That's usually markup the serialiser writes differently, so match the existing style.
+
+### Tests (Playwright)
+
+The `e2e/` folder holds Playwright tests for the dashboard: happy paths and negative cases.
+
+- **`local` project.** Starts the real `admin/server.mjs` against a throwaway copy of this repo with a fake git remote, so saves, uploads and Ship never touch your files or GitHub. It covers:
+  - Happy paths: login, editing and saving, undo/redo, lists, chips, section order, site-wide edits, find & replace, uploads, Ship and logout.
+  - Negative cases: wrong password and lockout, CSRF and Host checks, expired sessions, validation errors, refused deletes, save conflicts, the project-name guard, fake files, and attempts to read secret files.
+- **`hosted` project.** Read-only smoke checks against https://grout-control.vercel.app: the gate, headers, API locked, wrong password and bad origin rejected, no secret files served. It never saves.
+  - Optional: add a `GC_HOSTED_PASSWORD` repository secret to also run a read-only logged-in check.
+
+Run them:
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npx playwright test                    # everything
+npx playwright test --project=local    # only the sandboxed dashboard tests
+npx playwright show-report             # open the last HTML report
+```
+
+GitHub Actions runs both projects on every push and pull request (`.github/workflows/admin-e2e.yml`) and uploads the HTML report as an artifact. Changes only under `e2e/` or `.github/` don't trigger a Vercel deploy.

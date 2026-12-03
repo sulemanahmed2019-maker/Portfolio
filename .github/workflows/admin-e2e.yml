@@ -1,0 +1,66 @@
+name: Admin dashboard E2E
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: admin-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: e2e
+
+jobs:
+  local:
+    name: Dashboard (local server, sandbox repo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=local
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-local
+          path: e2e/playwright-report
+          retention-days: 14
+
+  hosted:
+    name: Hosted dashboard smoke (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only from this repo (secrets are not available to forks).
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    env:
+      GC_HOSTED_URL: https://grout-control.vercel.app
+      # Optional: add this repository secret to also run the read-only logged-in check.
+      GC_HOSTED_PASSWORD: ${{ secrets.GC_HOSTED_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=hosted
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-hosted
+          path: e2e/playwright-report
+          retention-days: 14
