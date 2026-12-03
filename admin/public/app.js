@@ -34,6 +34,8 @@ const S = {
   device: 'desktop',
   anims: false,
   saving: false,
+  mode: 'local',
+  siteOrigin: location.origin,
 };
 const VIEWS = [
   ...PAGES.map((p) => ({ id: p.id, title: p.title, emoji: p.emoji, file: p.file })),
@@ -47,9 +49,15 @@ const previewFile = () => pageDef(S.active)?.file || 'index.html';
 
 // ---------------------------------------------------------------- memes
 const TIPS = [
+  '🎬 Picture abhi baaki hai mere dost: after saving, Ship it.',
+  '🤫 Itna sannata kyun hai bhai? Go edit something.',
+  '🍟 Find & replace takes a fanum tax on every match.',
+  '🤝 Bhai ne bola karne ka, toh karne ka. Ctrl+S.',
+  '🧍 NPC behaviour: leaving a field empty. Fill the gaps.',
+  '🫨 Control Uday, control: Ctrl+Z works across pages.',
+  '💅 Ate and left no crumbs? Save to find out.',
   '🧱 Ctrl+S = grout bhar do. Gaps band, kaam khatam.',
-  '😎 Chill guy tip: nothing goes live until you hit “Ship it”.',
-  '🛶 Aura farming: drag the ⠿ grip to reorder anything.',
+  '⠿ Drag the grip to reorder anything. Mast plan hai.',
   '🥁 Tung tung tung sahur… type “tung” anywhere for brainrot mode.',
   '🍳 Rasode mein kaun tha? If a file changes on disk, I will tell you. No silent overwrites.',
   '🤷 6… 7… keep saving, something happens at 67 aura.',
@@ -57,21 +65,21 @@ const TIPS = [
   '🕵️ No project names. Describe what it does, not what it is called.',
   '↶ Galti se mistake? Ctrl+Z. Undo works across pages too.',
   '👀 Click a field and the preview jumps to it. Ye kya ho raha hai? Magic.',
-  '💀 Delete karoge toh pehle poochunga. Moye moye se bachao.',
-  '🏃 While they are out partying, you are updating your portfolio. Huss huss huss.',
+  '🔫 Delete karoge toh pehle poochunga. Ab tera kya hoga, Kaalia?',
 ];
 const SAVED_LINES = [
   ['🧱', 'Grout bhar diya! Arif bhai proud hai.'],
-  ['😎', 'Saved. Chill guy mode: activated.'],
-  ['🛶', 'Saved. Pure aura farming.'],
-  ['🥁', 'Tung tung tung SAVED.'],
-  ['🏃', 'Huss huss huss… saved while they were partying.'],
+  ['😈', 'Mogambo khush hua. Saved.'],
+  ['💅', 'Ate and left no crumbs. Saved.'],
+  ['📈', 'We are so back. Saved.'],
+  ['🎶', 'Bhai bhai bhai… saved!'],
   ['🎉', 'Pawri ho rahi hai. Changes saved.'],
 ];
 const DELETE_LINES = [
   ['😵', 'Moye moye ho jayega', 'Pakka delete? This removes it from the page.'],
-  ['🫡', 'Bas kar pagle, rulayega kya?', 'Sure you want to delete this?'],
-  ['🗑️', 'Uda dein?', 'It disappears from the page. Undo (Ctrl+Z) can bring it back before you leave.'],
+  ['🥲', 'Bas kar pagle, rulayega kya?', 'Sure you want to delete this?'],
+  ['🙏', 'Utha le re baba…', 'Mereko nahi, isko utha le. Delete this item?'],
+  ['🔫', 'Ab tera kya hoga, Kaalia?', 'This item is about to be chopped. Undo (Ctrl+Z) can still save it.'],
 ];
 
 // ---------------------------------------------------------------- api
@@ -100,7 +108,7 @@ $('#gateForm').addEventListener('submit', async (e) => {
   const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ password: pass }) });
   if (r.ok) {
     $('#gatePass').value = '';
-    $('#gateMsg').textContent = 'Welcome back, sigma 🗿';
+    $('#gateMsg').textContent = 'Aao kabhi haveli pe 🏰';
     await boot();
     return;
   }
@@ -108,7 +116,7 @@ $('#gateForm').addEventListener('submit', async (e) => {
   card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
   $('#gateMsg').textContent = r.status === 429
     ? `Pawri band hai 🚫🎉 ${r.data.wait}s ruko, phir try karo.`
-    : pick(['Bhai kya kar raha hai tu? 🤨', 'Galat password. Moye moye 😵', 'Nahi chalega. Ye bik gayi hai gormint? 😤', 'Wrong. Aura −100 📉']);
+    : pick(['Kehna kya chahte ho? 🤔 Galat password.', 'Skill issue. Try again 🫠', "It's so over… wrong password 📉", 'Tumse na ho payega? Phir se try karo 🎯']);
 });
 $('#logoutBtn').addEventListener('click', async () => {
   if (anyDirty() && !(await confirmModal({ emoji: '🫣', title: 'Unsaved changes hain', text: 'Log out anyway? Unsaved edits will be lost.', yes: 'Haan, nikal jao', no: 'Ruko' }))) return;
@@ -125,10 +133,16 @@ async function boot() {
   $('#gate').hidden = true;
   $('#app').hidden = false;
   if (!VIEWS.some((v) => v.id === S.active)) S.active = 'home';
+  if (S.mode === 'hosted') {
+    $('#saveBtn span').textContent = 'Grout bhar do (live)';
+    $('#shipBtn span').textContent = 'Deploys';
+    $('#shipBtn').firstChild.textContent = '📡 ';
+  }
   renderNav();
   renderView();
   refreshPreview(true);
   updateStatus();
+  greet();
   $('#auraNum').textContent = S.aura.toLocaleString();
   const broken = Object.values(S.pages).filter((p) => !p.ok);
   if (broken.length) toast(`⚠️ ${broken.map((p) => p.file).join(', ')} opened read-only (round-trip check failed).`, 'bad', 8000);
@@ -138,6 +152,8 @@ function ingest(data, fresh) {
   for (const [file, p] of Object.entries(data.pages)) {
     if (fresh || !S.pages[file]) S.pages[file] = new Page(file, p.text, p.sha);
   }
+  S.mode = data.mode || 'local';
+  S.siteOrigin = data.siteOrigin || location.origin;
   S.assets = data.assets;
   S.banned = data.banned || [];
   S.git = data.git || {};
@@ -172,7 +188,7 @@ function undoRedo(dir) {
   const from = dir === 'undo' ? S.undo : S.redo;
   const to = dir === 'undo' ? S.redo : S.undo;
   const entry = from.pop();
-  if (!entry) { toast(dir === 'undo' ? 'Undo karne ko kuch nahi. Chill guy 😎' : 'Redo bhi khali hai.', 'meh'); return; }
+  if (!entry) { toast(dir === 'undo' ? 'Undo karne ko kuch nahi. NPC moment 🧍' : 'Redo bhi khali hai.', 'meh'); return; }
   entry.forEach((f) => S.pages[f][dir]());
   to.push(entry);
   renderView();
@@ -197,7 +213,7 @@ function updateStatus(state) {
     clean: ['😎', 'Chill guy. Sab saved.'],
     dirty: ['🫣', `${dirty.length} page${dirty.length > 1 ? 's' : ''} unsaved. Grout bharna baqi hai.`],
     saving: ['🏃', 'Huss huss huss… saving'],
-    error: ['💀', 'Moye moye. Save failed.'],
+    error: ['💀', "It's so over. Save failed."],
   }[s];
   $('.status__emoji', el).textContent = emoji;
   $('.status__text', el).textContent = text;
@@ -212,7 +228,7 @@ function renderNav() {
     class: 'nav__item', type: 'button', 'data-view': v.id, 'aria-current': S.active === v.id ? 'page' : null,
     title: i < 9 ? `Alt+${i + 1}` : null,
     onclick: () => go(v.id),
-  }, h('span', { class: 'em', text: v.emoji }), v.title, h('span', { class: 'dot', hidden: true })))));
+  }, h('span', { class: 'em', text: S.mode === 'hosted' && v.id === 'ship' ? '📡' : v.emoji }), S.mode === 'hosted' && v.id === 'ship' ? 'Deploys' : v.title, h('span', { class: 'dot', hidden: true })))));
   renderNavDots();
 }
 function renderNavDots() {
@@ -525,7 +541,7 @@ function itemEditor(f, item, i, items, file, rerender, flash, after) {
       changed(file, { snap: true });
       after?.();
       rerender(i + 1);
-      toast('⧉ Duplicate ban gaya. Copy-paste ka asli sigma.', 'good', 1500);
+      toast('⧉ Duplicate ban gaya. Ctrl+C Ctrl+V ka baap.', 'good', 1500);
     } }, '⧉'),
     f.fixed ? null : h('button', { class: 'icon-btn is-danger', type: 'button', title: 'Delete', onclick: async () => {
       if (items.length <= 1) { toast('Last wala hai bhai. Isko delete kiya toh naya kis ka clone karun? 🤷 Edit it instead.', 'meh', 3500); return; }
@@ -542,7 +558,7 @@ function itemEditor(f, item, i, items, file, rerender, flash, after) {
       toast('🗑️ Deleted. Galti se mistake?', 'meh', 4500, { label: '↶ Undo', fn: () => undoRedo('undo') });
     } }, '🗑'));
 
-  const grip = h('span', { class: 'item__grip', title: 'Drag to reorder (aura farming 🛶)', text: '⠿' });
+  const grip = h('span', { class: 'item__grip', title: 'Drag to reorder', text: '⠿' });
   el.append(h('div', { class: 'item__head' }, grip, h('span', { class: 'item__num', text: String(i + 1).padStart(2, '0') }), label, tools), body);
 
   // drag & drop with the grip
@@ -568,7 +584,7 @@ function itemEditor(f, item, i, items, file, rerender, flash, after) {
     changed(file, { snap: true });
     after?.();
     rerender(now.indexOf(DRAG.item));
-    if (Math.random() < .5) toast('🛶 Aura farmed. Reordered.', 'wow', 1300);
+    if (Math.random() < .5) toast('👌 Mast plan hai. Reordered.', 'wow', 1300);
   });
   return el;
 }
@@ -695,7 +711,7 @@ function sectionsEditor(page) {
         const r = row.getBoundingClientRect();
         moveUnit(DRAG.sec, sec, e.clientY > r.top + r.height / 2);
         DRAG.sec = null; renumber(); changed(page.file, { snap: true }); render();
-        toast('🛶 Sections reordered. Aura +10', 'wow', 1500);
+        toast('🫨 Control Uday, control! Sections reordered.', 'wow', 1800);
       });
       row.addEventListener('click', (e) => { if (!e.target.closest('button')) focusPreview(sec); });
       return row;
@@ -769,7 +785,7 @@ function replaceEditor() {
     if (!find.value) { out.textContent = 'Type something to find.'; return null; }
     const opts = { caseSensitive: cs.checked, links: links.checked };
     const per = SITE_PAGE_FILES.map((f) => [f, walkReplace(S.pages[f].doc, find.value, '', opts, false)]).filter(([, n]) => n);
-    out.textContent = per.length ? `Found: ${per.map(([f, n]) => `${f} ×${n}`).join(' · ')}` : 'Kuch nahi mila. Chill guy 😎';
+    out.textContent = per.length ? `Kitne aadmi the? ${per.map(([f, n]) => `${f} ×${n}`).join(' · ')}` : 'Kuch nahi mila. Mewing in silence 🤫';
     return per;
   };
   find.addEventListener('input', count); cs.addEventListener('change', count); links.addEventListener('change', count);
@@ -782,7 +798,7 @@ function replaceEditor() {
     per.forEach(([f]) => walkReplace(S.pages[f].doc, find.value, repl.value, opts, true));
     changed(per.map(([f]) => f), { snap: true });
     count();
-    toast(`🔁 ${total} replaced. Ek tukka, sab jagah.`, 'good');
+    toast(`🍟 Fanum tax collected: ${total} replaced.`, 'good');
   } }, '🔁 Replace everywhere');
   return h('div', { class: 'field' },
     h('div', { class: 'grid2' }, find, repl),
@@ -816,22 +832,22 @@ function renderAssets(panel) {
   panel.append(pageHead('🖼️ CV & images', 'CV mangoge, CV denge. Uploads replace the file and keep its name.'));
   const grid = h('div', { class: 'assets' });
   for (const a of S.assets) {
-    const url = `/${a.name}?t=${Math.round(a.mtime)}`;
+    const url = `${a.url || `/${a.name}`}?t=${a.version || Math.round(a.mtime)}`;
     const thumb = h('div', { class: 'asset__thumb' });
     if (a.kind === 'pdf') thumb.textContent = '📄'; else thumb.style.backgroundImage = `url("${url}")`;
     const file = h('input', { type: 'file', accept: a.kind === 'pdf' ? 'application/pdf' : a.kind === 'png' ? 'image/png' : '.ico,image/x-icon', hidden: true });
     const drop = h('div', { class: 'drop', role: 'button', tabindex: '0', text: '⬆️ Drop or click to replace' });
     const upload = async (f) => {
       if (!f) return;
-      if (!(await confirmModal({ emoji: a.kind === 'pdf' ? '📄' : '🖼️', title: `Replace ${a.label}?`, text: `${f.name} (${(f.size / 1024).toFixed(0)} KB) replaces ${a.name}. The old one goes to admin/.backups.`, yes: 'Replace karo', no: 'Cancel' }))) return;
-      drop.textContent = 'Huss huss huss… uploading';
-      const r = await fetch(`/api/asset?name=${encodeURIComponent(a.name)}`, { method: 'POST', body: f, credentials: 'same-origin' });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(`💀 ${data.error || 'Upload failed'}`, 'bad', 5000); drop.textContent = '⬆️ Drop or click to replace'; return; }
+      if (!(await confirmModal({ emoji: a.kind === 'pdf' ? '📄' : '🖼️', title: `Replace ${a.label}?`, text: `${f.name} (${(f.size / 1024).toFixed(0)} KB) replaces ${a.name}. ${S.mode === 'hosted' ? 'This commits it to GitHub and goes live after the deploy. The old one stays in git history.' : 'The old one goes to admin/.backups.'}`, yes: 'Replace karo', no: 'Cancel' }))) return;
+      drop.textContent = 'Uploading… thoda sabar 🐢';
+      const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = rej; fr.readAsDataURL(f); });
+      const { ok, data } = await api('/api/asset', { method: 'POST', body: JSON.stringify({ name: a.name, data: b64 }) });
+      if (!ok) { toast(`💀 ${data.error || 'Upload failed'}`, 'bad', 5000); drop.textContent = '⬆️ Drop or click to replace'; return; }
       S.assets = data.assets; S.git = data.git;
       if (a.name === 'og-image.png') bumpOgVersion();
       confetti(); farmAura(3);
-      toast(a.kind === 'pdf' ? '📄 CV replaced! Doodh mangoge doodh denge, CV mangoge CV denge.' : '🖼️ Image replaced. Glow up.', 'good', 4000);
+      toast(a.kind === 'pdf' ? '📄 CV replaced. Glow up ✨' : '🖼️ Image replaced. Ye toh bada toing hai.', 'good', 4000);
       renderView(); renderNavDots();
     };
     file.addEventListener('change', () => upload(file.files[0]));
@@ -864,8 +880,9 @@ function bumpOgVersion() {
 
 // ---------------------------------------------------------------- ship
 async function renderShip(panel) {
+  if (S.mode === 'hosted') return renderDeploys(panel);
   panel.append(pageHead('🚀 Ship it', 'Save puts changes in the files. Ship pushes them to GitHub, then Vercel puts them live.'));
-  const box = h('div', { class: 'card open' }, h('div', { class: 'card__body ship-box' }, h('div', { text: 'Loading git status… huss huss' })));
+  const box = h('div', { class: 'card open' }, h('div', { class: 'card__body ship-box' }, h('div', { text: 'Git se pooch raha hoon… 🕵️' })));
   panel.append(box);
   const r = await api('/api/git');
   S.git = r.data; renderNavDots();
@@ -881,10 +898,35 @@ async function renderShip(panel) {
     unsaved.length ? h('div', { class: 'note warn', text: `🫣 Unsaved in the dashboard: ${unsaved.join(', ')}. Grout bhar do (save) first, then ship.` }) : null,
     S.git.branch && S.git.branch !== 'main' ? h('div', { class: 'note warn', text: `You are on “${S.git.branch}”. Ship only pushes from main.` }) : null,
     h('div', { class: 'field' }, h('span', { class: 'field__label', text: 'Files that will go live' }),
-      h('div', { class: 'ship-files', text: nothing ? 'Kuch nahi hai bhejne ko. Chill guy 😎' : (d.data.stat || S.git.changed.join('\n')) + (S.git.ahead ? `\n+ ${S.git.ahead} saved commit(s) not pushed yet` : '') })),
+      h('div', { class: 'ship-files', text: nothing ? 'Khali haath. Kuch save karo pehle 🫙' : (d.data.stat || S.git.changed.join('\n')) + (S.git.ahead ? `\n+ ${S.git.ahead} saved commit(s) not pushed yet` : '') })),
     h('div', { class: 'field' }, h('label', { text: 'Commit message' }), msg),
     h('button', { class: 'btn btn--pink big-ship', type: 'button', disabled: Boolean(nothing || unsaved.length || (S.git.branch && S.git.branch !== 'main')), onclick: () => ship(msg.value) }, '🚀 Ship it live'),
     h('div', { class: 'note', text: 'Only site content files are committed (HTML pages, CV, images). The admin tool itself is never deployed.' })].filter(Boolean));
+}
+function suggestFrom(files) {
+  const names = files.map((f) => f.replace(/\.html$/, '').replace(/^index$/, 'home'));
+  return `Update ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''} content`;
+}
+async function renderDeploys(panel) {
+  panel.append(pageHead('📡 Deploys', 'Hosted mode: every save is a commit on main, and Vercel deploys it.'));
+  const box = h('div', { class: 'card open' }, h('div', { class: 'card__body ship-box' }, h('div', { text: 'GitHub se pooch raha hoon… 🕵️' })));
+  panel.append(box);
+  const body = $('.card__body', box);
+  const load = async () => {
+    const r = await api('/api/git');
+    if (!r.ok) { body.replaceChildren(h('div', { class: 'note warn', text: r.data.error || 'Could not reach GitHub.' })); return; }
+    const badge = { success: '✅ live', pending: '⏳ deploying', failure: '❌ failed', error: '❌ error', none: '–', unknown: '?' };
+    body.replaceChildren(
+      h('div', { class: 'note', text: 'Ship button? Not needed here: saving already commits. Picture abhi baaki hai only until Vercel finishes (~1 min).' }),
+      h('div', { class: 'deploys' }, ...r.data.commits.map((c) => h('a', { class: 'deploy', href: c.url, target: '_blank', rel: 'noopener' },
+        h('code', { text: c.sha }), h('span', { class: 'deploy__title', text: c.title }),
+        h('span', { class: 'deploy__date', text: new Date(c.date).toLocaleString() }),
+        h('span', { class: `deploy__state is-${c.deploy}`, text: badge[c.deploy] || c.deploy })))),
+      h('div', { class: 'top__actions' },
+        h('button', { class: 'btn btn--ghost', type: 'button', onclick: load }, '🔄 Refresh'),
+        h('a', { class: 'btn btn--mint', href: S.siteOrigin, target: '_blank', rel: 'noopener' }, 'Open live site ↗')));
+  };
+  await load();
 }
 function suggestMessage() {
   const files = S.git.changed || [];
@@ -911,18 +953,28 @@ async function ship(message) {
 async function save() {
   flushSnap();
   const dirty = Object.values(S.pages).filter((p) => p.dirty && p.ok);
-  if (!dirty.length) { toast('Save karne ko kuch nahi. Chill guy 😎', 'meh'); return; }
+  if (!dirty.length) { toast('Save karne ko kuch nahi. Very demure, very mindful 🧘', 'meh'); return; }
   const hits = bannedHits().filter((x) => dirty.some((p) => p.file === x.file));
   if (hits.length) {
     const go = await confirmModal({ emoji: '🚨', title: 'Bhai kya kar raha hai tu?', text: `A project name is on the site:\n${hits.map((x) => `• “${x.word}” in ${x.file}`).join('\n')}\n\nThe rule is: describe products by what they do, never by name.`, yes: 'Save anyway', no: 'Theek karta hoon', danger: true });
     if (!go) return;
   }
+  let message = '';
+  if (S.mode === 'hosted') {
+    const answer = await confirmModal({
+      emoji: '🤝', title: 'Ek baar jo maine commitment kar di…',
+      text: `…uske baad main khud ki bhi nahi sunta. This commits ${dirty.map((p) => p.file).join(', ')} to GitHub and the live site updates in about a minute.`,
+      yes: 'Commit & go live 🚀', no: 'Ruko zara', input: { label: 'Commit message', value: suggestFrom(dirty.map((p) => p.file)) },
+    });
+    if (answer === false) return;
+    message = answer;
+  }
   S.saving = true;
   updateStatus('saving');
-  const r = await api('/api/save', { method: 'POST', body: JSON.stringify({ changes: dirty.map((p) => ({ file: p.file, text: p.cache, baseSha: p.sha })) }) });
+  const r = await api('/api/save', { method: 'POST', body: JSON.stringify({ message, changes: dirty.map((p) => ({ file: p.file, text: p.cache, baseSha: p.sha })) }) });
   S.saving = false;
   if (r.status === 409) { updateStatus('error'); return conflict(r.data.conflicts); }
-  if (!r.ok) { updateStatus('error'); toast(`💀 Moye moye: ${r.data.error || 'save failed'}`, 'bad', 6000); return; }
+  if (!r.ok) { updateStatus('error'); toast(`💀 We're cooked: ${r.data.error || 'save failed'}`, 'bad', 6000); return; }
   for (const p of dirty) p.markSaved(r.data.saved[p.file]);
   S.git = r.data.git;
   updateStatus();
@@ -931,13 +983,15 @@ async function save() {
   confetti();
   farmAura(dirty.length * 2 + 1);
   const [emoji, line] = pick(SAVED_LINES);
-  toast(`${emoji} ${line}`, 'good', 3500, { label: '🚀 Ship it', fn: () => go('ship') });
+  if (S.mode === 'hosted') toast(`${emoji} ${line} Live in ~1 min.`, 'good', 5000, { label: '📡 Deploys', fn: () => go('ship') });
+  else toast(`${emoji} ${line}`, 'good', 3500, { label: '🚀 Ship it', fn: () => go('ship') });
+  milestone();
 }
 async function conflict(files) {
   const keep = await confirmModal({
     emoji: '🍳', title: 'Rasode mein kaun tha?!',
-    text: `${files.join(', ')} changed on disk after I loaded it (another editor, git pull…). I did NOT save, so nothing got overwritten.\n\nReload = take the disk version (you lose your unsaved edits on those pages).\nKeep mine = your next save overwrites the disk version.`,
-    yes: '🔄 Reload from disk', no: '✋ Keep mine',
+    text: `${files.join(', ')} changed ${S.mode === 'hosted' ? 'on GitHub' : 'on disk'} after I loaded it. I did NOT save, so nothing got overwritten.\n\nReload = take the newer version (you lose your unsaved edits on those pages).\nKeep mine = your next save overwrites it.`,
+    yes: '🔄 Reload newer version', no: '✋ Keep mine',
   });
   const r = await api('/api/state');
   for (const f of files) {
@@ -964,7 +1018,7 @@ async function syncFromDisk() {
   if (reloaded.length) {
     S.undo = S.undo.map((e) => e.filter((f) => !reloaded.includes(f))).filter((e) => e.length);
     renderView(); refreshPreview();
-    toast(`🔄 ${reloaded.join(', ')} changed on disk. Loaded the fresh copy (you had no edits there).`, 'meh', 4000);
+    toast(`🔄 ${reloaded.join(', ')} changed ${S.mode === 'hosted' ? 'on GitHub' : 'on disk'}. Loaded the fresh copy (you had no edits there).`, 'meh', 4000);
   }
   if (clashes.length) toast(`🍳 ${clashes.join(', ')} changed on disk AND here. Saving will ask what to do.`, 'bad', 6000);
   renderNavDots();
@@ -980,7 +1034,7 @@ function refreshPreview(jumpTop) {
   const page = S.pages[previewFile()];
   if (!page) return;
   try { frameScroll = jumpTop ? 0 : frame.contentWindow?.scrollY || 0; } catch { frameScroll = 0; }
-  const inject = `<base href="${location.origin}/"><style>${S.anims ? '' : '.reveal{opacity:1!important;transform:none!important;transition:none!important}'}[data-gc-flash]{outline:3px dashed #ff5d8f!important;outline-offset:5px;border-radius:6px}</style>`
+  const inject = `<base href="${S.siteOrigin}/"><style>${S.anims ? '' : '.reveal{opacity:1!important;transform:none!important;transition:none!important}'}[data-gc-flash]{outline:3px dashed #ff5d8f!important;outline-offset:5px;border-radius:6px}</style>`
     + `<script>(function(){addEventListener('message',function(e){var d=e.data;if(!d||d.gc!=='focus')return;var el=document.body;for(var i=0;i<d.path.length&&el;i++)el=el.children[d.path[i]];if(!el)return;document.querySelectorAll('[data-gc-flash]').forEach(function(n){n.removeAttribute('data-gc-flash')});el.setAttribute('data-gc-flash','');el.scrollIntoView({block:'center',behavior:'smooth'});clearTimeout(window.__gc);window.__gc=setTimeout(function(){el.removeAttribute('data-gc-flash')},1600)});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;e.preventDefault();parent.postMessage({gc:'nav',href:a.getAttribute('href')||''},location.origin==='null'?'*':location.origin)},true);document.addEventListener('submit',function(e){e.preventDefault()},true)})();</script>`;
   $('#frameLoading').classList.add('on');
   frame.srcdoc = page.cache.replace('<head>', `<head>${inject}`);
@@ -1021,19 +1075,21 @@ for (const b of document.querySelectorAll('[data-device]')) {
 $('#animToggle').addEventListener('change', (e) => { S.anims = e.target.checked; refreshPreview(); });
 
 // ---------------------------------------------------------------- modal & toasts
-function confirmModal({ emoji, title, text, yes, no, danger }) {
+function confirmModal({ emoji, title, text, yes, no, danger, input }) {
   return new Promise((resolve) => {
     const m = $('#modal');
-    const done = (v) => { m.close(); resolve(v); };
+    const field = input ? h('input', { type: 'text', class: 'modal__input', value: input.value || '', 'aria-label': input.label }) : null;
+    const done = (v) => { m.onclose = null; m.close(); resolve(v && field ? (field.value.trim() || input.value) : v); };
     m.replaceChildren(
       h('div', { class: 'modal__body' }, h('div', { class: 'modal__emoji', text: emoji }), h('h2', { text: title }),
-        ...String(text).split('\n\n').map((t) => h('p', { style: 'white-space:pre-line', text: t }))),
+        ...String(text).split('\n\n').map((t) => h('p', { style: 'white-space:pre-line', text: t })),
+        field ? h('label', { class: 'field' }, h('span', { class: 'field__label', text: input.label }), field) : null),
       h('div', { class: 'modal__actions' },
         h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => done(false) }, no),
         h('button', { class: `btn ${danger ? 'btn--danger' : 'btn--yellow'}`, type: 'button', onclick: () => done(true) }, yes)));
     m.onclose = () => resolve(false);
     m.showModal();
-    $('.btn--ghost', m).focus();
+    (field || $('.btn--ghost', m)).focus();
   });
 }
 function infoModal({ emoji, title, text, link }) {
@@ -1042,7 +1098,7 @@ function infoModal({ emoji, title, text, link }) {
     m.replaceChildren(
       h('div', { class: 'modal__body' }, h('div', { class: 'modal__emoji', text: emoji }), h('h2', { text: title }), h('p', { text }),
         link ? h('a', { href: link, target: '_blank', rel: 'noopener', class: 'btn btn--mint' }, 'Open live site ↗') : null),
-      h('div', { class: 'modal__actions' }, h('button', { class: 'btn btn--yellow', type: 'button', onclick: () => m.close() }, 'Chill guy 😎')));
+      h('div', { class: 'modal__actions' }, h('button', { class: 'btn btn--yellow', type: 'button', onclick: () => m.close() }, 'Theek hai boss 🤝')));
     m.onclose = () => resolve();
     m.showModal();
   });
@@ -1058,6 +1114,26 @@ function toast(text, kind = '', ms = 2600, action) {
   if (all.length > 4) all[0].remove();
 }
 
+// ---------------------------------------------------------------- fun: greetings, milestones, idle
+function greet() {
+  const hr = new Date().getHours();
+  if (hr >= 0 && hr < 5) setTimeout(() => toast('🌙 Raat ke ' + (hr || 12) + ' baje portfolio edit? Delulu ya dedicated?', 'wow', 4500), 1800);
+  else if (S.mode === 'hosted') setTimeout(() => toast('📡 Hosted mode: every save is a commit and goes live. Lock in 🔒', 'meh', 5000), 1800);
+}
+let saves = 0;
+function milestone() {
+  saves += 1;
+  if (saves === 3) setTimeout(() => toast('🔥 Bahut hard, bahut hard. 3 saves in one sitting.', 'wow', 3500), 1200);
+  if (saves === 10) setTimeout(() => toast('🍩 Stop glazing your own portfolio… jk, keep going.', 'wow', 3500), 1200);
+}
+let idleTimer = null;
+function resetIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { if (!$('#app').hidden) toast('🤫 Itna sannata kyun hai bhai?', 'meh', 4000); }, 3 * 60 * 1000);
+}
+['keydown', 'pointerdown'].forEach((ev) => document.addEventListener(ev, resetIdle, { passive: true }));
+resetIdle();
+
 // ---------------------------------------------------------------- fun: aura, confetti, brainrot
 function farmAura(n) {
   const before = S.aura;
@@ -1067,7 +1143,7 @@ function farmAura(n) {
   const a = $('#aura'); a.classList.remove('bump'); void a.offsetWidth; a.classList.add('bump');
   const crossed67 = Math.floor(before / 67) < Math.floor(S.aura / 67) || String(S.aura).includes('67');
   if (crossed67) setTimeout(() => toast('🤷‍♂️ SIX… SEVEN… 🤷‍♀️ (aura milestone)', 'wow', 3500), 700);
-  if (S.aura >= 1000 && before < 1000) setTimeout(() => toast('🗿 1000 aura. Sigma QA engineer unlocked.', 'wow', 4000), 1200);
+  if (S.aura >= 1000 && before < 1000) setTimeout(() => toast('🧸 1000 aura. Rare Labubu unlocked.', 'wow', 4000), 1200);
 }
 function confetti(count = 120) {
   const c = $('#confetti');
@@ -1092,7 +1168,7 @@ function confetti(count = 120) {
   };
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) tick();
 }
-const BRAINROT = ['Tung Tung Tung Sahur 🥁', 'Tralalero Tralala 🦈', 'Bombardiro Crocodilo 🐊✈️', 'Ballerina Cappuccina ☕🩰', 'Brr Brr Patapim 🌳', 'Chimpanzini Bananini 🍌', 'Lirili Larila 🐘🌵', 'Huss huss huss 🏃', 'Grout bhar denge 🧱', 'Moye moye 😵', '6 7 🤷', 'Chill guy 😎', 'Aura +1000 🛶', 'Pawri ho rahi hai 🎉', 'Rasode mein kaun tha 🍳', 'Bhai kya kar raha hai tu 🤨', 'Sigma 🗿', 'Let him cook 🧑‍🍳'];
+const BRAINROT = ['Tung Tung Tung Sahur 🥁', 'Tralalero Tralala 🦈', 'Bombardiro Crocodilo 🐊✈️', 'Ballerina Cappuccina ☕🩰', 'Brr Brr Patapim 🌳', 'Chimpanzini Bananini 🍌', 'Lirili Larila 🐘🌵', 'Glazing 🍩', 'Delulu is the solulu 🫠', 'Fanum tax 🍟', 'Mogambo khush hua 😈', 'Bhai bhai bhai 🎶', 'Utha le re baba 🙏', 'Labubu 🧸', 'Clanker 🤖', 'Mewing 🤫', 'Lock in 🔒'];
 let brainrotTimer = null;
 function toggleBrainrot(force) {
   const on = document.body.classList.toggle('brainrot', force);

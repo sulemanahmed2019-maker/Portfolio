@@ -6,6 +6,7 @@ node_modules/
 
 # Grout Control (local admin dashboard): secrets, backups, private word list
 admin/.env
+admin/.env.*
 admin/.backups/
 admin/banned-words.local.txt
 *.gc-tmp

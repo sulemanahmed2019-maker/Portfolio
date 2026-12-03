@@ -303,3 +303,14 @@ body.brainrot .logo__brick { animation: spin 2s linear infinite; }
 /* grid children may shrink (prevents sideways scrolling in narrow panels) */
 .card__body > *, .item__body > *, .opt > *, .list > *, .field > * { min-width: 0; }
 .panel { overflow-x: hidden; }
+
+/* hosted: deploys list and commit-message input */
+.deploys { display: grid; gap: .45rem; }
+.deploy { display: grid; grid-template-columns: auto 1fr auto auto; gap: .7rem; align-items: center; padding: .55rem .75rem; border: 2px solid var(--ink); border-radius: 11px; background: #fff; color: inherit; text-decoration: none; transition: transform .15s var(--ease); }
+.deploy:hover { transform: translateX(3px); background: #fffbe9; }
+.deploy__title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deploy__date { font: .75rem var(--f-mono); color: var(--muted); }
+.deploy__state { font: 600 .75rem var(--f-mono); padding: .1rem .5rem; border: 2px solid var(--ink); border-radius: 99px; background: #eee; }
+.deploy__state.is-success { background: var(--mint); } .deploy__state.is-pending { background: var(--yellow); } .deploy__state.is-failure, .deploy__state.is-error { background: #ff9a9a; }
+.modal__input { width: 100%; font: 500 .95rem var(--f-body); padding: .55rem .7rem; border: 2px solid var(--ink); border-radius: 10px; }
+.modal__input:focus { outline: none; box-shadow: 0 0 0 4px var(--yellow); }

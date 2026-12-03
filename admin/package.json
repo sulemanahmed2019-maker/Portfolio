@@ -1,0 +1,6 @@
+{
+  "name": "grout-control",
+  "private": true,
+  "type": "module",
+  "description": "Admin dashboard for the portfolio. Local: node server.mjs. Hosted: Vercel project with root directory admin/."
+}

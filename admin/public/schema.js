@@ -48,11 +48,11 @@ const cta = () => [
   attr('Button link', 'a.btn', 'href'),
 ];
 const pageHero = () => ({
-  title: 'Page hero', emoji: '🦸', meme: 'Main character energy.', root: '.page-hero',
+  title: 'Page hero', emoji: '🦸', meme: 'Main apni favourite hoon 💅', root: '.page-hero',
   fields: [text('Eyebrow', '.eyebrow'), rich('Headline', 'h1', { hint: 'Wrap words in ==double equals== for the yellow highlight.' }), rich('Intro', '.lede', { multiline: true })],
 });
 const metaCard = () => ({
-  title: 'Search & share preview', emoji: '🔎', meme: 'What Google and WhatsApp see. Aura of the link.', root: 'head',
+  title: 'Search & share preview', emoji: '🔎', meme: 'What Google and WhatsApp see. It is giving first impression.', root: 'head',
   fields: [
     text('Browser tab title', 'title'),
     attr('Search description', 'meta[name="description"]', 'content', { multiline: true }),
@@ -61,7 +61,7 @@ const metaCard = () => ({
     attr('Share image alt text', 'meta[property="og:image:alt"]', 'content'),
   ],
 });
-const sectionsCard = () => ({ title: 'Section order', emoji: '🛶', meme: 'Aura farming: drag the sections into place.', type: 'sections', root: 'main' });
+const sectionsCard = () => ({ title: 'Section order', emoji: '🛶', meme: 'Picture abhi baaki hai: arrange the scenes 🎬', type: 'sections', root: 'main' });
 
 // text of a runner item after the bold area label
 const tailText = {
@@ -92,7 +92,7 @@ export const PAGES = [
         ],
       },
       {
-        title: 'Test runner', emoji: '🧪', meme: 'All green. Chill guy approved.', root: '[data-runner]',
+        title: 'Test runner', emoji: '🧪', meme: 'All green. No clankers were harmed 🤖', root: '[data-runner]',
         fields: [
           text('File name', '.runner__title'),
           list('Checks', '.runner__list', 'li.runner__item', [
@@ -107,7 +107,7 @@ export const PAGES = [
         fields: [chips('Tools', '.marquee__group:not([aria-hidden])', 'li', { mirror: '.marquee__group[aria-hidden]' })],
       },
       {
-        title: 'At a glance', emoji: '📊', meme: 'Numbers go up. Aura goes up.', root: sectionOf('glance-title'),
+        title: 'At a glance', emoji: '📊', meme: 'Stats mein dum hai 📈', root: sectionOf('glance-title'),
         fields: [
           ...sectionHead(),
           list('Stats', '.stats', '.stat', [
@@ -139,7 +139,7 @@ export const PAGES = [
         title: 'Currently', emoji: '📍', meme: 'Abhi kya scene hai.', root: '.now',
         fields: [text('Label', '.section-index'), text('Heading', 'h3'), rich('Text', 'p', { multiline: true }), text('Button text', 'a.btn > span'), attr('Button link', 'a.btn', 'href')],
       },
-      { title: 'Call to action', emoji: '📣', meme: 'Doodh mangoge, doodh denge. Interview mangoge…', root: sectionOf('cta-title'), fields: cta() },
+      { title: 'Call to action', emoji: '📣', meme: 'Bhai ne bola karne ka, toh karne ka 💪', root: sectionOf('cta-title'), fields: cta() },
       sectionsCard(),
       metaCard(),
     ],
@@ -157,11 +157,11 @@ export const PAGES = [
         ],
       },
       {
-        title: 'Testing loop', emoji: '🔁', meme: 'Huss huss huss. Every sprint.', root: sectionOf('process-title'),
+        title: 'Testing loop', emoji: '🔁', meme: 'Lock in. Same loop, every sprint 🔒', root: sectionOf('process-title'),
         fields: [...sectionHead(), list('Steps', 'ol.process', 'li', [text('Step', 'h3'), text('Description', 'p', { multiline: true })], { stagger: 'seq', itemName: 'step' })],
       },
       {
-        title: 'Experience', emoji: '💼', meme: 'While they were out partying… you were testing.', root: '#experience',
+        title: 'Experience', emoji: '💼', meme: 'Real jobs only. Delulu is not the solulu here 🫠', root: '#experience',
         fields: [
           ...sectionHead({ noIntro: true }),
           list('Jobs', '.timeline', 'article.job', [
@@ -193,7 +193,7 @@ export const PAGES = [
     ],
   },
   {
-    id: 'skills', file: 'skills.html', title: 'Skills', emoji: '🧰', meme: 'Toolbox full, aura full.',
+    id: 'skills', file: 'skills.html', title: 'Skills', emoji: '🧰', meme: 'Skill issue? Not here.',
     cards: [
       pageHero(),
       {
@@ -201,7 +201,7 @@ export const PAGES = [
         fields: [list('Filters', ':scope', 'button.filter', [text('Label', ':scope')], { fixed: true, itemName: 'filter' })],
       },
       {
-        title: 'Skill groups', emoji: '🧠', meme: 'Sigma skills only.', root: '.skill-grid',
+        title: 'Skill groups', emoji: '🧠', meme: 'Understood the assignment 📚', root: '.skill-grid',
         fields: [
           list('Groups', ':scope', 'article.skill-card', [
             text('Title', '.skill-card__head h2'),
@@ -241,7 +241,7 @@ export const PAGES = [
         ],
       },
       {
-        title: 'Contact form text', emoji: '✉️', meme: 'Form validates itself. Sigma form.', root: '#contactForm',
+        title: 'Contact form text', emoji: '✉️', meme: 'Form khud check karta hai. Smart cookie 🍪', root: '#contactForm',
         note: 'Only the words. The form still posts to Formspree exactly as before.',
         fields: [
           text('Heading', 'h2'), text('Intro', ':scope > p', { multiline: true }),
@@ -257,7 +257,7 @@ export const PAGES = [
     id: '404', file: '404.html', title: '404', emoji: '👻', meme: 'expect(meme).toBeFound()',
     cards: [
       {
-        title: 'Not-found page', emoji: '👻', meme: 'Moye moye page. Make it funny.', root: 'main',
+        title: 'Not-found page', emoji: '👻', meme: 'Sab moh maya hai. Even this page 🪷', root: 'main',
         fields: [
           text('Eyebrow', '.eyebrow'), rich('Headline', 'h1'), text('Text', '.lede', { multiline: true }),
           list('Buttons', '.hero__actions', 'a.btn', [text('Text', ':scope'), attr('Link', ':scope', 'href')], { itemName: 'button' }),
@@ -294,7 +294,7 @@ export const SITE = {
   id: 'site', title: 'Site-wide', emoji: '🌍', meme: 'Ek jagah badlo, har jagah badle.',
   cards: [
     {
-      title: 'Contact details', emoji: '📇', meme: 'Number badla? Grout bhar do.',
+      title: 'Contact details', emoji: '📇', meme: 'Number badla? Kya scene hai 📞',
       fields: [
         {
           type: 'multi', label: 'Email', input: 'email',
@@ -325,7 +325,7 @@ export const SITE = {
       ],
     },
     {
-      title: 'Brand', emoji: '🏷️', meme: 'Logo pe aura.',
+      title: 'Brand', emoji: '🏷️', meme: 'Logo game strong 💪',
       fields: [
         {
           type: 'multi', label: 'Logo initials',

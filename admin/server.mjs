@@ -4,7 +4,8 @@
 //
 // It reads and writes the site's own HTML files (the same files Vercel serves),
 // so the dashboard and the live site can never drift apart. Nothing here is
-// deployed: .vercelignore keeps the admin/ folder off Vercel.
+// deployed with the site: the root .vercelignore keeps admin/ off it. (The hosted
+// version of this dashboard is a separate Vercel project: see admin/api/handler.js.)
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -13,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PAGES, ASSETS, MAGIC, MAX_ASSET_BYTES, commitTitle } from './lib/shared.mjs';
 
 const ADMIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(ADMIN_DIR, '..');
@@ -36,7 +38,7 @@ function readEnv() {
 let env = readEnv();
 let firstRun = false;
 if (!env.ADMIN_PASSWORD && !process.env.ADMIN_PASSWORD) {
-  const words = ['huss', 'grout', 'chai', 'moye', 'pawri', 'sigma', 'aura', 'tung', 'rizz', 'bhai'];
+  const words = ['huss', 'grout', 'chai', 'moye', 'pawri', 'labubu', 'kaalia', 'tung', 'mogambo', 'bhai'];
   const pick = () => words[crypto.randomInt(words.length)];
   const pass = `${pick()}-${pick()}-${pick()}-${crypto.randomBytes(3).toString('hex')}`;
   fs.writeFileSync(ENV_FILE, `# Local only. Never commit this file (it is in .gitignore).\nADMIN_PASSWORD=${pass}\nPORT=4747\n`);
@@ -46,22 +48,7 @@ if (!env.ADMIN_PASSWORD && !process.env.ADMIN_PASSWORD) {
 const PASSWORD = process.env.ADMIN_PASSWORD || env.ADMIN_PASSWORD;
 const PORT = Number(process.env.PORT || env.PORT || 4747);
 
-// ---------- what the dashboard may touch ---------------------------------
-const PAGES = ['index.html', 'about.html', 'skills.html', 'contact.html', '404.html'];
-const ASSETS = {
-  'Suleman_Ahmed_Cheema_CV.pdf': { kind: 'pdf', label: 'CV (PDF)' },
-  'og-image.png': { kind: 'png', label: 'Link preview image' },
-  'apple-touch-icon.png': { kind: 'png', label: 'Apple touch icon' },
-  'favicon-192.png': { kind: 'png', label: 'Favicon 192px' },
-  'favicon-32.png': { kind: 'png', label: 'Favicon 32px' },
-  'favicon-16.png': { kind: 'png', label: 'Favicon 16px' },
-  'favicon.ico': { kind: 'ico', label: 'Favicon .ico' },
-};
-const MAGIC = {
-  pdf: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
-  png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  ico: (b) => b.length > 4 && b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0,
-};
+// ---------- what the dashboard may touch (shared with the hosted API) -----
 const SHIPPABLE = new Set([...PAGES, ...Object.keys(ASSETS)]);
 
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -114,7 +101,7 @@ function readBody(req, limit) {
   });
 }
 async function readJson(req) {
-  const buf = await readBody(req, 5 * 1024 * 1024);
+  const buf = await readBody(req, 8 * 1024 * 1024);
   try { return JSON.parse(buf.toString('utf8') || '{}'); } catch { throw Object.assign(new Error('Bad JSON'), { status: 400 }); }
 }
 function git(args) {
@@ -235,7 +222,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/state' && req.method === 'GET') {
         const pages = {};
         for (const f of PAGES) pages[f] = await pageState(f);
-        return send(res, 200, { pages, assets: await assetState(), banned: readBanned(), git: await gitState() });
+        return send(res, 200, { mode: 'local', pages, assets: await assetState(), banned: readBanned(), git: await gitState() });
       }
 
       if (p === '/api/save' && req.method === 'POST') {
@@ -262,10 +249,12 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (p === '/api/asset' && req.method === 'POST') {
-        const name = url.searchParams.get('name');
+        // Same format as the hosted API: JSON { name, data: base64 }.
+        const { name, data } = await readJson(req);
         const meta = ASSETS[name];
         if (!meta) return send(res, 400, { error: 'Not an editable asset' });
-        const buf = await readBody(req, 15 * 1024 * 1024);
+        const buf = Buffer.from(String(data || ''), 'base64');
+        if (buf.length > MAX_ASSET_BYTES) return send(res, 413, { error: 'File is over 3.5 MB' });
         if (!buf.length || !MAGIC[meta.kind](buf)) return send(res, 415, { error: `That is not a real ${meta.kind.toUpperCase()} file` });
         await backup(name);
         await writeAtomic(name, buf);
@@ -287,7 +276,7 @@ const server = http.createServer(async (req, res) => {
         if (st.changed.length) {
           const add = await git(['add', '--', ...st.changed]);
           if (!add.ok) return send(res, 500, { error: add.err });
-          const msg = (String(message || '').trim() || 'Update portfolio content') + '\n\nShipped from Grout Control (local admin dashboard).';
+          const msg = (String(message || '').trim() || commitTitle(st.changed)) + '\n\nShipped from Grout Control (local admin dashboard).';
           const commit = await git(['commit', '-m', msg, '--', ...st.changed]);
           if (!commit.ok) return send(res, 500, { error: commit.err || commit.out });
         } else if (!st.ahead) {

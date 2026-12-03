@@ -1,0 +1,5 @@
+.env
+.env.*
+.backups
+banned-words.local.txt
+server.mjs

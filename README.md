@@ -43,7 +43,12 @@ For a new Vercel project, import the repo with framework preset **Other**, no bu
 
 ## Admin dashboard (Grout Control 🧱)
 
-A private, local-only editor for every piece of content on the site. It lives in `admin/` and is **never deployed**: `.vercelignore` keeps that folder off Vercel.
+An editor for every piece of content on the site. It lives in `admin/` and runs two ways:
+
+- **Local** (`node admin/server.mjs`): saves to the files on your computer, and **Ship it** pushes them.
+- **Hosted** (its own Vercel project, e.g. `grout-control.vercel.app`): every save is a commit on `main` through the GitHub API, so the site updates about a minute later. It works from any browser.
+
+The portfolio site itself never serves `admin/`, because the root `.vercelignore` excludes it.
 
 ### Run it
 
@@ -66,6 +71,20 @@ Then open http://localhost:4747/admin/. On the first run it creates `admin/.env`
 2. **🧱 Grout bhar do** (Ctrl+S) saves to the HTML files on disk. Nothing is live yet. Undo and redo work across pages (Ctrl+Z / Ctrl+Shift+Z outside a text box).
 3. **🚀 Ship it** commits only the changed content files (HTML, CV, images) and pushes `main`. Vercel then deploys in about a minute.
 
+### Host it on Vercel (one-time setup)
+
+1. **GitHub token.** Go to GitHub > Settings > Developer settings > Fine-grained tokens > Generate new token.
+   - Repository access: *Only select repositories* > `Portfolio`.
+   - Permissions: **Contents: Read and write**, plus **Commit statuses: Read-only** so the Deploys tab can show deploy status.
+2. **Vercel project.** Vercel > Add New > Project > import `Portfolio` again.
+   - Project name: `grout-control`. This becomes your domain, e.g. https://grout-control.vercel.app.
+   - **Root Directory: `admin`**, Framework: *Other*, no build command.
+3. **Environment variables** (Production): `ADMIN_PASSWORD`, `SESSION_SECRET`, `GITHUB_TOKEN` and optionally `BANNED_WORDS` (comma-separated). Ready-made values, except the token, are in `admin/.env.hosted` (git-ignored). Then Deploy.
+
+Optional extras: `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `SITE_ORIGIN`.
+
+`admin/vercel.json` makes the dashboard project skip deploys unless `admin/` changed, and the root `vercel.json` makes the site skip deploys that only touch `admin/`. To rotate the password, change `ADMIN_PASSWORD` in Vercel and redeploy: every old login stops working.
+
 ### How it stays safe
 
 - **Same source as the site.** It edits the HTML files themselves, with no separate database, so the dashboard and the site can't drift apart.
@@ -73,10 +92,12 @@ Then open http://localhost:4747/admin/. On the first run it creates `admin/.env`
 - **No silent overwrites.** If a file changed on disk since the dashboard loaded it (VS Code, `git pull`), Save stops and asks. Pages you haven't edited just reload.
 - Every save and upload keeps a copy of the previous file in `admin/.backups/` (the last 60, git-ignored).
 - **No project names.** Put one name per line in `admin/banned-words.local.txt` (git-ignored). Save warns you if any of them appear on the site.
-- **The login.** The server only listens on 127.0.0.1 and accepts only its own Host and Origin. The session cookie is HttpOnly and SameSite=Strict, and repeated wrong passwords trigger a cooldown. No credentials are committed.
+- **The login (local).** The server only listens on 127.0.0.1 and accepts only its own Host and Origin. The session cookie is HttpOnly and SameSite=Strict, and repeated wrong passwords trigger a cooldown.
+- **The login (hosted).** The password and secrets live only in Vercel environment variables. The cookie is HMAC-signed, HttpOnly, Secure and SameSite=Strict, and expires after 12 hours. Requests from other sites are rejected, and every wrong password waits 1.5 s. The GitHub token can only touch this one repo, and the pages send noindex headers. No credentials are committed.
+- **Hosted conflicts.** Saves check each file's git blob SHA. If anything changed on GitHub since you loaded it, or `main` moved during the commit, nothing is written and the dashboard asks what to do.
 
 ### Maintain it
 
 - `admin/public/schema.js` maps every editable field to where it lives in the HTML. If you add a new section to a page, add a card there, following the existing ones.
-- `admin/public/engine.js` holds the parser, serialiser and list helpers. `admin/server.mjs` handles file read/write, backups, uploads and git.
+- `admin/public/engine.js` holds the parser, serialiser and list helpers. `admin/server.mjs` is the local backend (files, backups, git). `admin/api/handler.js` is the hosted backend (GitHub API). Both share `admin/lib/shared.mjs` and the same API shape, so the UI is identical.
 - If a page shows as read-only after you hand-edit it, the message shows the first difference. That's usually markup the serialiser writes differently, so match the existing style.
