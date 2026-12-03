@@ -425,8 +425,10 @@
           <thead><tr><th scope="col">ID</th><th scope="col">Found on</th><th scope="col">Status</th></tr></thead>
           <tbody>${Object.entries(BUG_PAGES).map(([id, page]) => `<tr><td>${id}</td><td>${page} page</td><td><span class="signoff__ok">✓ closed</span></td></tr>`).join('')}</tbody>
         </table>
-        <p class="signoff__summary"><strong>${BUG_TOTAL} passed</strong> · 0 failed · 0 flaky</p>
-        <div class="stamp" aria-hidden="true">Approved<small>for release</small></div>
+        <div class="signoff__result">
+          <p class="signoff__summary"><strong>${BUG_TOTAL} passed</strong> · 0 failed · 0 flaky</p>
+          <div class="stamp" aria-hidden="true">Approved<small>for release</small></div>
+        </div>
         <div class="signoff__actions">
           <a class="btn" href="contact.html"><span>Let's work together</span>
             <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -434,6 +436,8 @@
         </div>
       </div>`;
     document.body.appendChild(d);
+    // Freeze the page behind the modal; release it however the dialog closes (button, Esc, backdrop).
+    d.addEventListener('close', () => root.classList.remove('modal-open'));
     d.addEventListener('click', (e) => {
       if (e.target === d || e.target.closest('[data-close]')) d.close();
     });
@@ -450,6 +454,7 @@
   const openSignoff = (celebrate) => {
     signoff = signoff || buildSignoff();
     signoff.classList.toggle('is-celebrating', celebrate);
+    root.classList.add('modal-open');
     if (typeof signoff.showModal === 'function') signoff.showModal();
     else signoff.setAttribute('open', '');
     if (celebrate) confetti();
