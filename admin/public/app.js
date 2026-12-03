@@ -100,6 +100,9 @@ function showGate(msg) {
   $('#app').hidden = true;
   $('#gate').hidden = false;
   if (msg) $('#gateMsg').textContent = msg;
+  if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)) {
+    $('.gate__fine').innerHTML = 'Hosted on Vercel. The password is <code>ADMIN_PASSWORD</code> in the project settings.';
+  }
   setTimeout(() => $('#gatePass').focus(), 50);
 }
 $('#gateForm').addEventListener('submit', async (e) => {
