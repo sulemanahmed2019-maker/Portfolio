@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Grout Control 🧱</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧱</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist+Mono:wght@400;500&family=Geist:wght@400..700&display=swap">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<!-- Login gate -->
+<section class="gate" id="gate" hidden>
+  <form class="gate__card" id="gateForm" autocomplete="off">
+    <div class="gate__brick" aria-hidden="true">🧱</div>
+    <h1>Grout Control</h1>
+    <p class="gate__sub" id="gateMsg">Ruko zara, sabar karo ✋ Password batao.</p>
+    <label class="visually-hidden" for="gatePass">Password</label>
+    <input id="gatePass" type="password" placeholder="huss-huss-…" autocomplete="current-password" required>
+    <button class="btn btn--yellow" type="submit">Andar aane do 🚪</button>
+    <p class="gate__fine">Local only. The password lives in <code>admin/.env</code>.</p>
+  </form>
+</section>
+
+<!-- App -->
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <div class="logo">
+      <span class="logo__brick" aria-hidden="true">🧱</span>
+      <div><b>Grout Control</b><small>Arif bhai approved™</small></div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <div class="aura" id="aura" title="Every save farms aura.">
+      <span>🛶 Aura</span><b id="auraNum">0</b>
+    </div>
+    <button class="side__btn" id="brainrotBtn" type="button">🧠 Brainrot mode</button>
+    <button class="side__btn" id="logoutBtn" type="button">🚪 Log out</button>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="status" id="status" data-state="clean"><span class="status__emoji">😎</span><span class="status__text">Chill guy. Sab saved.</span></div>
+      <div class="top__actions">
+        <button class="btn btn--ghost" id="undoBtn" type="button" title="Undo (Ctrl+Z)">↶ <span>Undo</span></button>
+        <button class="btn btn--ghost" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)">↷ <span>Redo</span></button>
+        <button class="btn btn--ghost" id="previewBtn" type="button" aria-pressed="true">👀 <span>Preview</span></button>
+        <button class="btn btn--yellow" id="saveBtn" type="button" title="Ctrl+S">🧱 <span>Grout bhar do</span></button>
+        <button class="btn btn--pink" id="shipBtn" type="button">🚀 <span>Ship it live</span></button>
+      </div>
+    </header>
+
+    <div class="work">
+      <section class="panel" id="panel" aria-live="polite"></section>
+      <aside class="preview" id="preview">
+        <div class="preview__bar">
+          <span class="preview__title">👀 Ye kya ho raha hai? <small>(live draft)</small></span>
+          <div class="seg" role="group" aria-label="Preview size">
+            <button type="button" data-device="desktop" aria-pressed="true">🖥️</button>
+            <button type="button" data-device="mobile" aria-pressed="false">📱</button>
+          </div>
+          <label class="mini-toggle"><input type="checkbox" id="animToggle"> anims</label>
+        </div>
+        <div class="preview__stage" id="stage">
+          <iframe id="frame" title="Live preview of the draft"></iframe>
+          <div class="preview__loading" id="frameLoading">Pawri ho rahi hai 🎉</div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="ticker">
+      <span class="ticker__huss" id="huss">In this town everybody goes out partying… except me. <b>Huss huss huss</b> ×<span id="editCount">0</span></span>
+      <span class="ticker__tip" id="tip"></span>
+    </footer>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog class="modal" id="modal"></dialog>
+<canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+<div class="brainrot-layer" id="brainrotLayer" aria-hidden="true"></div>
+</body>
+</html>
