@@ -13,7 +13,7 @@ skills.html       Filterable skill groups (manual, automation, API, AI, process,
 contact.html      Contact channels (copy to clipboard), validated contact form
 404.html          Not-found page
 css/styles.css    Design system (tokens, light and dark themes) and all components
-js/main.js        Theme toggle, nav, scroll reveals, counters, test runner, filters,
+js/main.js        Theme toggle, mobile nav, scroll reveals, test runner, filters,
                   form validation and submit, hidden-bug easter egg
 vercel.json       Clean URLs (/about instead of /about.html) and cache headers
 Suleman_Ahmed_Cheema_CV.pdf   The CV that the download buttons serve

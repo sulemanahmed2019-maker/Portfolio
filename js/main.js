@@ -1,6 +1,6 @@
 /* =========================================================
    Suleman Ahmed Cheema — QA portfolio
-   Interactions & animation logic (optional: GSAP, ScrollTrigger, Lenis in js/vendor)
+   Interactions. No libraries: every effect here does a job.
    ========================================================= */
 (() => {
   'use strict';
@@ -22,7 +22,7 @@
     themeBtn.setAttribute('aria-pressed', String(dark));
     themeBtn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     const meta = $('meta[name="theme-color"]');
-    if (meta) meta.content = dark ? '#0f1012' : '#f3f0e8';
+    if (meta) meta.content = dark ? '#0f1c18' : '#f7f2e8';
   };
   themeBtn?.addEventListener('click', () => {
     const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -33,17 +33,12 @@
   });
   syncThemeBtn();
 
-  /* ---------- Header state + scroll progress ---------- */
+  /* ---------- Header rule + timeline ---------- */
   const header = $('.site-header');
-  const progress = $('.progress');
   let ticking = false;
   const onScroll = () => {
     const y = window.scrollY;
     header?.classList.toggle('is-scrolled', y > 8);
-    if (progress) {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      progress.style.setProperty('--progress', max > 0 ? Math.min(y / max, 1).toFixed(4) : 0);
-    }
     updateTimeline();
     ticking = false;
   };
@@ -51,36 +46,8 @@
     if (!ticking) { requestAnimationFrame(onScroll); ticking = true; }
   }, { passive: true });
 
-  /* ---------- Nav: sliding pill + mobile menu ---------- */
+  /* ---------- Mobile menu ---------- */
   const navList = $('.nav__list');
-  const pill = $('.nav__pill');
-  const current = $('.nav__link[aria-current="page"]');
-  const movePill = (el) => {
-    if (!pill || !navList) return;
-    // Only the link sitting on the dark pill gets light text; every other link stays readable.
-    $$('.nav__link', navList).forEach((l) => l.classList.toggle('is-on-pill', l === el));
-    if (!el) { pill.style.width = '0'; return; }
-    const listBox = navList.getBoundingClientRect();
-    const box = el.getBoundingClientRect();
-    pill.style.width = `${box.width}px`;
-    pill.style.transform = `translateX(${box.left - listBox.left}px)`;
-  };
-  if (pill && navList) {
-    const reset = () => movePill(current);
-    // Position without animating on first paint.
-    pill.style.transition = 'none';
-    reset();
-    requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.transition = ''; }));
-    $$('.nav__link', navList).forEach((link) => {
-      link.addEventListener('mouseenter', () => movePill(link));
-      link.addEventListener('focus', () => movePill(link));
-    });
-    navList.addEventListener('mouseleave', reset);
-    navList.addEventListener('focusout', (e) => { if (!navList.contains(e.relatedTarget)) reset(); });
-    window.addEventListener('resize', reset);
-    document.fonts?.ready.then(reset);
-  }
-
   const menuBtn = $('.menu-btn');
   const setMenu = (open) => {
     if (!menuBtn || !navList) return;
@@ -107,40 +74,6 @@
     revealEls.forEach((el) => io.observe(el));
   } else {
     revealEls.forEach((el) => el.classList.add('is-in'));
-  }
-
-  /* ---------- Cursor spotlight on cards ---------- */
-  $$('.card--spot').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      card.style.setProperty('--my', `${e.clientY - r.top}px`);
-    });
-  });
-
-  /* ---------- Count-up numbers ---------- */
-  const counters = $$('[data-count]');
-  const runCount = (el) => {
-    const target = Number(el.dataset.count);
-    if (reduceMotion.matches) { el.textContent = target; return; }
-    const dur = 1100;
-    const start = performance.now();
-    const step = (now) => {
-      const t = Math.min((now - start) / dur, 1);
-      el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-  if (counters.length && 'IntersectionObserver' in window) {
-    const cio = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) { runCount(entry.target); cio.unobserve(entry.target); }
-      });
-    }, { threshold: 0.6 });
-    counters.forEach((el) => cio.observe(el));
-  } else {
-    counters.forEach((el) => { el.textContent = el.dataset.count; });
   }
 
   /* ---------- Home: live test runner ---------- */
@@ -477,148 +410,6 @@
     });
   });
   renderMeter();
-
-  /* ---------- Motion: Lenis smooth scroll + GSAP ScrollTrigger ----------
-     Libraries live in js/vendor and load (deferred) before this file.
-     Everything here is an extra: the site still works if they fail to load,
-     and none of it runs for people who prefer reduced motion. */
-  const { gsap, ScrollTrigger, Lenis } = window;
-  if (gsap && ScrollTrigger && Lenis && !reduceMotion.matches) {
-    gsap.registerPlugin(ScrollTrigger);
-
-    const lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1 });
-    window.lenis = lenis;
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add((time) => lenis.raf(time * 1000));
-    gsap.ticker.lagSmoothing(0);
-
-    // Freeze smooth scroll while the sign-off dialog is open.
-    new MutationObserver(() => {
-      if (root.classList.contains('modal-open')) lenis.stop(); else lenis.start();
-    }).observe(root, { attributes: true, attributeFilter: ['class'] });
-
-    // In-page links (e.g. #experience) glide instead of jumping; the skip link keeps native focus behaviour.
-    $$('a[href^="#"]:not(.skip-link)').forEach((a) => {
-      a.addEventListener('click', (e) => {
-        const target = a.hash.length > 1 && document.getElementById(a.hash.slice(1));
-        if (!target) return;
-        e.preventDefault();
-        lenis.scrollTo(target, { offset: -90 });
-        history.pushState(null, '', a.hash);
-      });
-    });
-
-    // Hero drifts up and fades as you scroll past it; the test runner moves at a different speed for depth.
-    const heroCopy = $('.hero__grid > div:first-child');
-    const heroRunner = $('.hero .runner');
-    if (heroCopy) {
-      const st = { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true };
-      gsap.to(heroCopy, { yPercent: -18, opacity: 0.15, ease: 'none', scrollTrigger: st });
-      if (heroRunner) gsap.to(heroRunner, { y: -120, rotate: -1.5, ease: 'none', scrollTrigger: { ...st } });
-    }
-    const pageHero = $('.page-hero .wrap');
-    if (pageHero) {
-      gsap.to(pageHero, {
-        yPercent: -22, opacity: 0.2, ease: 'none',
-        scrollTrigger: { trigger: '.page-hero', start: 'top top', end: 'bottom top', scrub: true },
-      });
-    }
-
-    // Marquee reacts to scroll speed: it skews and speeds up with Lenis velocity, then settles.
-    const marquee = $('.marquee');
-    if (marquee) {
-      const groups = $$('.marquee__group', marquee);
-      const anim = $('.marquee__track', marquee).getAnimations?.()[0];
-      const skew = groups.map((g) => gsap.quickTo(g, 'skewX', { duration: 0.4, ease: 'power3' }));
-      lenis.on('scroll', ({ velocity }) => {
-        const v = gsap.utils.clamp(-12, 12, velocity * 0.35);
-        skew.forEach((to) => to(-v));
-        if (anim) anim.playbackRate = 1 + Math.min(Math.abs(velocity) * 0.12, 5);
-      });
-    }
-
-    // Call-to-action panel grows into place as it scrolls up.
-    const cta = $('.cta');
-    if (cta) {
-      gsap.fromTo(cta.parentElement, { scale: 0.88, opacity: 0.6 }, {
-        scale: 1, opacity: 1, ease: 'none',
-        scrollTrigger: { trigger: cta, start: 'top bottom', end: 'top 55%', scrub: true },
-      });
-    }
-
-    /* ---- Text effects in the style of React Bits (vanilla GSAP, no React) ----
-       SplitText's aria:'auto' keeps each element read as one sentence by screen readers. */
-    const { SplitText, ScrambleTextPlugin } = window;
-    if (SplitText) {
-      gsap.registerPlugin(SplitText);
-      if (ScrambleTextPlugin) gsap.registerPlugin(ScrambleTextPlugin);
-
-      // Hide the targets until fonts are in, so words are measured and split correctly.
-      const textTargets = $$('.page-hero h1, .hero__role, .page-hero .eyebrow');
-      gsap.set(textTargets, { autoAlpha: 0 });
-      const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
-      fontsReady.then(() => {
-        gsap.set(textTargets, { autoAlpha: 1 });
-        // "Blur Text": inner-page titles arrive word by word out of a blur.
-        $$('.page-hero h1').forEach((h) => {
-          const split = SplitText.create(h, { type: 'words', aria: 'auto' });
-          gsap.from(split.words, {
-            opacity: 0, filter: 'blur(12px)', y: 24,
-            duration: 0.9, ease: 'power3.out', stagger: 0.07, delay: 0.1,
-          });
-        });
-
-        // "Scroll Float": section headings float up letter by letter, scrubbed to the scroll.
-        $$('.section-head h2').forEach((h) => {
-          const split = SplitText.create(h, { type: 'words,chars', aria: 'auto' });
-          gsap.fromTo(split.chars,
-            { opacity: 0, yPercent: 120, scaleY: 2.3, scaleX: 0.7, transformOrigin: '50% 0%' },
-            {
-              opacity: 1, yPercent: 0, scaleY: 1, scaleX: 1, ease: 'back.inOut(2)', stagger: 0.03,
-              scrollTrigger: { trigger: h, start: 'top bottom-=10%', end: 'bottom center+=10%', scrub: true },
-            });
-        });
-
-        // "Scroll Reveal": the CTA question lights up word by word as you read down.
-        $$('.cta h2').forEach((h) => {
-          const split = SplitText.create(h, { type: 'words', aria: 'auto' });
-          gsap.fromTo(split.words, { opacity: 0.15, filter: 'blur(4px)' }, {
-            opacity: 1, filter: 'blur(0px)', ease: 'none', stagger: 0.05,
-            scrollTrigger: { trigger: h, start: 'top bottom-=5%', end: 'bottom 55%', scrub: true },
-          });
-        });
-
-        // "Decrypted Text": the hero role line and page eyebrows decode from random characters.
-        if (ScrambleTextPlugin) {
-          $$('.hero__role, .page-hero .eyebrow').forEach((el) => {
-            const text = el.textContent;
-            el.textContent = '';
-            gsap.to(el, {
-              duration: 1.4, delay: 0.25, ease: 'none',
-              scrambleText: { text, chars: '01!<>-_\\/[]{}=+*^?#', revealDelay: 0.3, speed: 0.6 },
-            });
-          });
-        }
-
-        ScrollTrigger.refresh();
-      });
-    }
-
-    // "Shiny Text": a light sweep across the status pill label (pure CSS, see .shiny).
-    const statusPill = $('.status-pill');
-    if (statusPill) {
-      const node = Array.from(statusPill.childNodes).find((n) => n.nodeType === 3 && n.textContent.trim());
-      if (node) {
-        const span = document.createElement('span');
-        span.className = 'shiny';
-        node.replaceWith(span);
-        span.appendChild(node);
-      }
-    }
-
-    document.fonts?.ready.then(() => ScrollTrigger.refresh());
-    window.addEventListener('load', () => ScrollTrigger.refresh());
-  }
 
   /* ---------- Misc ---------- */
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
