@@ -546,13 +546,75 @@
       });
     }
 
-    // Section headings slide in from the side, scrubbed to the scroll position.
-    $$('.section-head h2').forEach((h) => {
-      gsap.fromTo(h, { xPercent: -6 }, {
-        xPercent: 0, ease: 'none',
-        scrollTrigger: { trigger: h, start: 'top bottom', end: 'top 60%', scrub: true },
+    /* ---- Text effects in the style of React Bits (vanilla GSAP, no React) ----
+       SplitText's aria:'auto' keeps each element read as one sentence by screen readers. */
+    const { SplitText, ScrambleTextPlugin } = window;
+    if (SplitText) {
+      gsap.registerPlugin(SplitText);
+      if (ScrambleTextPlugin) gsap.registerPlugin(ScrambleTextPlugin);
+
+      // Hide the targets until fonts are in, so words are measured and split correctly.
+      const textTargets = $$('.page-hero h1, .hero__role, .page-hero .eyebrow');
+      gsap.set(textTargets, { autoAlpha: 0 });
+      const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+      fontsReady.then(() => {
+        gsap.set(textTargets, { autoAlpha: 1 });
+        // "Blur Text": inner-page titles arrive word by word out of a blur.
+        $$('.page-hero h1').forEach((h) => {
+          const split = SplitText.create(h, { type: 'words', aria: 'auto' });
+          gsap.from(split.words, {
+            opacity: 0, filter: 'blur(12px)', y: 24,
+            duration: 0.9, ease: 'power3.out', stagger: 0.07, delay: 0.1,
+          });
+        });
+
+        // "Scroll Float": section headings float up letter by letter, scrubbed to the scroll.
+        $$('.section-head h2').forEach((h) => {
+          const split = SplitText.create(h, { type: 'words,chars', aria: 'auto' });
+          gsap.fromTo(split.chars,
+            { opacity: 0, yPercent: 120, scaleY: 2.3, scaleX: 0.7, transformOrigin: '50% 0%' },
+            {
+              opacity: 1, yPercent: 0, scaleY: 1, scaleX: 1, ease: 'back.inOut(2)', stagger: 0.03,
+              scrollTrigger: { trigger: h, start: 'top bottom-=10%', end: 'bottom center+=10%', scrub: true },
+            });
+        });
+
+        // "Scroll Reveal": the CTA question lights up word by word as you read down.
+        $$('.cta h2').forEach((h) => {
+          const split = SplitText.create(h, { type: 'words', aria: 'auto' });
+          gsap.fromTo(split.words, { opacity: 0.15, filter: 'blur(4px)' }, {
+            opacity: 1, filter: 'blur(0px)', ease: 'none', stagger: 0.05,
+            scrollTrigger: { trigger: h, start: 'top bottom-=5%', end: 'bottom 55%', scrub: true },
+          });
+        });
+
+        // "Decrypted Text": the hero role line and page eyebrows decode from random characters.
+        if (ScrambleTextPlugin) {
+          $$('.hero__role, .page-hero .eyebrow').forEach((el) => {
+            const text = el.textContent;
+            el.textContent = '';
+            gsap.to(el, {
+              duration: 1.4, delay: 0.25, ease: 'none',
+              scrambleText: { text, chars: '01!<>-_\\/[]{}=+*^?#', revealDelay: 0.3, speed: 0.6 },
+            });
+          });
+        }
+
+        ScrollTrigger.refresh();
       });
-    });
+    }
+
+    // "Shiny Text": a light sweep across the status pill label (pure CSS, see .shiny).
+    const statusPill = $('.status-pill');
+    if (statusPill) {
+      const node = Array.from(statusPill.childNodes).find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (node) {
+        const span = document.createElement('span');
+        span.className = 'shiny';
+        node.replaceWith(span);
+        span.appendChild(node);
+      }
+    }
 
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
     window.addEventListener('load', () => ScrollTrigger.refresh());

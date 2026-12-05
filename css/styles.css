@@ -820,3 +820,12 @@ html.lenis, html.lenis body { height: auto; }
 .lenis [data-lenis-prevent] { overscroll-behavior: contain; }
 .lenis.lenis-smooth iframe { pointer-events: none; }
 .marquee__group { will-change: transform; }
+
+/* "Shiny Text" sweep on the status pill label */
+.shiny {
+  background: linear-gradient(110deg, var(--ink) 40%, color-mix(in srgb, var(--ink) 30%, transparent) 50%, var(--ink) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shiny 3.2s linear infinite;
+}
+@keyframes shiny { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .shiny { animation: none; color: inherit; background: none; } }
