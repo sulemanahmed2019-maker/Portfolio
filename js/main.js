@@ -1,6 +1,6 @@
 /* =========================================================
    Suleman Ahmed Cheema — QA portfolio
-   Interactions & animation logic (no dependencies)
+   Interactions & animation logic (optional: GSAP, ScrollTrigger, Lenis in js/vendor)
    ========================================================= */
 (() => {
   'use strict';
@@ -477,6 +477,86 @@
     });
   });
   renderMeter();
+
+  /* ---------- Motion: Lenis smooth scroll + GSAP ScrollTrigger ----------
+     Libraries live in js/vendor and load (deferred) before this file.
+     Everything here is an extra: the site still works if they fail to load,
+     and none of it runs for people who prefer reduced motion. */
+  const { gsap, ScrollTrigger, Lenis } = window;
+  if (gsap && ScrollTrigger && Lenis && !reduceMotion.matches) {
+    gsap.registerPlugin(ScrollTrigger);
+
+    const lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1 });
+    window.lenis = lenis;
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((time) => lenis.raf(time * 1000));
+    gsap.ticker.lagSmoothing(0);
+
+    // Freeze smooth scroll while the sign-off dialog is open.
+    new MutationObserver(() => {
+      if (root.classList.contains('modal-open')) lenis.stop(); else lenis.start();
+    }).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+    // In-page links (e.g. #experience) glide instead of jumping; the skip link keeps native focus behaviour.
+    $$('a[href^="#"]:not(.skip-link)').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        const target = a.hash.length > 1 && document.getElementById(a.hash.slice(1));
+        if (!target) return;
+        e.preventDefault();
+        lenis.scrollTo(target, { offset: -90 });
+        history.pushState(null, '', a.hash);
+      });
+    });
+
+    // Hero drifts up and fades as you scroll past it; the test runner moves at a different speed for depth.
+    const heroCopy = $('.hero__grid > div:first-child');
+    const heroRunner = $('.hero .runner');
+    if (heroCopy) {
+      const st = { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true };
+      gsap.to(heroCopy, { yPercent: -18, opacity: 0.15, ease: 'none', scrollTrigger: st });
+      if (heroRunner) gsap.to(heroRunner, { y: -120, rotate: -1.5, ease: 'none', scrollTrigger: { ...st } });
+    }
+    const pageHero = $('.page-hero .wrap');
+    if (pageHero) {
+      gsap.to(pageHero, {
+        yPercent: -22, opacity: 0.2, ease: 'none',
+        scrollTrigger: { trigger: '.page-hero', start: 'top top', end: 'bottom top', scrub: true },
+      });
+    }
+
+    // Marquee reacts to scroll speed: it skews and speeds up with Lenis velocity, then settles.
+    const marquee = $('.marquee');
+    if (marquee) {
+      const groups = $$('.marquee__group', marquee);
+      const anim = $('.marquee__track', marquee).getAnimations?.()[0];
+      const skew = groups.map((g) => gsap.quickTo(g, 'skewX', { duration: 0.4, ease: 'power3' }));
+      lenis.on('scroll', ({ velocity }) => {
+        const v = gsap.utils.clamp(-12, 12, velocity * 0.35);
+        skew.forEach((to) => to(-v));
+        if (anim) anim.playbackRate = 1 + Math.min(Math.abs(velocity) * 0.12, 5);
+      });
+    }
+
+    // Call-to-action panel grows into place as it scrolls up.
+    const cta = $('.cta');
+    if (cta) {
+      gsap.fromTo(cta.parentElement, { scale: 0.88, opacity: 0.6 }, {
+        scale: 1, opacity: 1, ease: 'none',
+        scrollTrigger: { trigger: cta, start: 'top bottom', end: 'top 55%', scrub: true },
+      });
+    }
+
+    // Section headings slide in from the side, scrubbed to the scroll position.
+    $$('.section-head h2').forEach((h) => {
+      gsap.fromTo(h, { xPercent: -6 }, {
+        xPercent: 0, ease: 'none',
+        scrollTrigger: { trigger: h, start: 'top bottom', end: 'top 60%', scrub: true },
+      });
+    });
+
+    document.fonts?.ready.then(() => ScrollTrigger.refresh());
+    window.addEventListener('load', () => ScrollTrigger.refresh());
+  }
 
   /* ---------- Misc ---------- */
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
